@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulateur Crédit Agricole Saba — Échéancier Client</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar no-print">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">S</div>
+        <div>
+          <h1>Simulateur Crédit Agricole Saba</h1>
+          <p class="subtitle">Simulation d'échéancier flexible saisonnier &amp; comparaison classique</p>
+        </div>
+      </div>
+      <div class="topbar-actions">
+        <div class="legend-pill" title="Comme dans le fichier Excel, les champs surlignés en jaune sont modifiables manuellement.">
+          <span class="swatch-yellow"></span>
+          <span>Case jaune = Saisie manuelle</span>
+        </div>
+        <button type="button" id="btnResetExcel" class="btn btn-ghost" title="Revenir aux valeurs par défaut du classeur Excel">
+          Réinitialiser (Excel)
+        </button>
+        <button type="button" id="btnExportCsv" class="btn btn-secondary">
+          Exporter CSV
+        </button>
+        <button type="button" id="btnPrint" class="btn btn-primary">
+          Imprimer / PDF
+        </button>
+      </div>
+    </header>
+
+    <!-- Print Header (visible only when printing) -->
+    <section class="print-header only-print">
+      <div class="print-title-row">
+        <div>
+          <h2>Simulateur Crédit Agricole Saba — Échéancier de Remboursement</h2>
+          <p id="printMetaLine">Édité le —</p>
+        </div>
+        <div class="print-client-box" id="printClientInfo"></div>
+      </div>
+    </section>
+
+    <!-- Validation Alert Banner (G10) -->
+    <div id="alertBanner" class="alert-banner hidden" role="alert">
+      <div class="alert-icon">!</div>
+      <div>
+        <strong id="alertTitle">Plan d'amortissement non soldé</strong>
+        <p id="alertText"></p>
+      </div>
+    </div>
+
+    <main class="main-grid">
+      <!-- LEFT PANEL: Parameters (Yellow Manual Inputs + Calculated Characteristics) -->
+      <aside class="panel-inputs no-print">
+        <section class="card">
+          <div class="card-header">
+            <h2>1. Caractéristiques du crédit</h2>
+            <span class="badge badge-yellow">Saisie manuelle</span>
+          </div>
+
+          <div class="form-grid">
+            <label class="field">
+              <span class="field-label">Montant du crédit <small>(E6)</small></span>
+              <div class="input-wrap input-yellow">
+                <input type="number" id="inputMontant" min="0" step="100" value="4000" />
+              </div>
+            </label>
+
+            <div class="field">
+              <span class="field-label">Mois de décaissement <small>(E8)</small></span>
+              <div class="month-picker-row">
+                <button type="button" id="btnPrevMonth" class="month-step-btn" title="Mois précédent" aria-label="Mois précédent">‹</button>
+                <div class="input-wrap input-yellow month-select-wrap">
+                  <select id="inputDecaissementMonth" aria-label="Mois de décaissement">
+                    <option value="01">Janvier</option>
+                    <option value="02">Février</option>
+                    <option value="03">Mars</option>
+                    <option value="04">Avril</option>
+                    <option value="05">Mai</option>
+                    <option value="06">Juin</option>
+                    <option value="07">Juillet</option>
+                    <option value="08">Août</option>
+                    <option value="09">Septembre</option>
+                    <option value="10">Octobre</option>
+                    <option value="11">Novembre</option>
+                    <option value="12" selected>Décembre</option>
+                  </select>
+                </div>
+                <div class="input-wrap input-yellow year-input-wrap">
+                  <input type="number" id="inputDecaissementYear" min="2000" max="2099" step="1" value="2026" aria-label="Année de décaissement" />
+                </div>
+                <button type="button" id="btnNextMonth" class="month-step-btn" title="Mois suivant" aria-label="Mois suivant">›</button>
+              </div>
+            </div>
+
+            <label class="field">
+              <span class="field-label">Type d'échéancier <small>(E9)</small></span>
+              <div class="input-wrap input-yellow">
+                <select id="inputType">
+                  <option value="Flexible" selected>Flexible (Saisonnier)</option>
+                  <option value="Classique">Classique (Constant)</option>
+                </select>
+              </div>
+            </label>
+
+            <div class="field">
+              <div class="field-label-row">
+                <span class="field-label">Taux d'intérêt <small>(E7)</small></span>
+                <label class="toggle-inline">
+                  <input type="checkbox" id="toggleCustomRate" />
+                  <span>Modifier</span>
+                </label>
+              </div>
+              <div class="rate-box" id="rateBox">
+                <div class="input-wrap" id="rateInputWrap">
+                  <input type="number" id="inputAnnualRate" min="0" max="100" step="0.01" value="24.72" disabled />
+                  <span class="unit">% / an</span>
+                </div>
+                <div class="rate-monthly">
+                  Mensuel : <strong id="displayMonthlyRate">2,06 %</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section class="card">
+          <div class="card-header">
+            <h2>2. Paliers d'échéances flexibles</h2>
+            <span class="badge badge-yellow">M / L / H</span>
+          </div>
+
+          <div class="tier-list">
+            <!-- Classic reference row (K5) -->
+            <div class="tier-row tier-readonly">
+              <div class="tier-code-badge code-C">C</div>
+              <div class="tier-info">
+                <span class="tier-name">Échéancier classique <small>(K5)</small></span>
+                <span class="tier-diff" id="diffClassic">+78,8 % vs Normal</span>
+              </div>
+              <div class="tier-value-readonly" id="valClassicPmt">268,22</div>
+            </div>
+
+            <!-- M: Moyenne (K6) -->
+            <div class="tier-row">
+              <div class="tier-code-badge code-M">M</div>
+              <div class="tier-info">
+                <label for="inputEcheanceM" class="tier-name">Échéance Moyenne <small>(K6)</small></label>
+                <div class="tier-sub-actions">
+                  <span class="tier-diff" id="diffM">0,0 % vs Normal</span>
+                  <button type="button" id="btnCopyClassicToM" class="link-btn" title="Reprendre la valeur de l'échéance classique (note Excel L6)">
+                    = Classique
+                  </button>
+                </div>
+              </div>
+              <div class="input-wrap input-yellow tier-input">
+                <input type="number" id="inputEcheanceM" min="0" step="10" value="150" />
+              </div>
+            </div>
+
+            <!-- L: Basse (K7) -->
+            <div class="tier-row">
+              <div class="tier-code-badge code-L">L</div>
+              <div class="tier-info">
+                <label for="inputEcheanceL" class="tier-name">Échéance Basse <small>(K7)</small></label>
+                <span class="tier-diff" id="diffL">+80,0 % vs Normal</span>
+              </div>
+              <div class="input-wrap input-yellow tier-input">
+                <input type="number" id="inputEcheanceL" min="0" step="10" value="270" />
+              </div>
+            </div>
+
+            <!-- H: Haute (K8) -->
+            <div class="tier-row">
+              <div class="tier-code-badge code-H">H</div>
+              <div class="tier-info">
+                <label for="inputEcheanceH" class="tier-name">Échéance Haute <small>(K8)</small></label>
+                <span class="tier-diff" id="diffH">+1566,7 % vs Normal</span>
+              </div>
+              <div class="input-wrap input-yellow tier-input">
+                <input type="number" id="inputEcheanceH" min="0" step="50" value="2500" />
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- Annual Seasonal Cycle Builder -->
+        <section class="card">
+          <div class="card-header">
+            <h2>3. Profil de saisonnalité</h2>
+            <span class="badge badge-green">B13:B85</span>
+          </div>
+          <p class="card-help">
+            Définissez le cycle annuel (Jan–Déc) puis appliquez-le aux 73 mois, ou cliquez directement sur les codes <strong>M / L / H</strong> dans le tableau.
+          </p>
+
+          <div class="cycle-grid" id="annualCycleGrid"></div>
+
+          <div class="cycle-actions">
+            <button type="button" id="btnApplyCycle" class="btn btn-primary btn-sm">
+              Appliquer ce cycle aux 73 mois
+            </button>
+            <div class="quick-fill-group">
+              <button type="button" class="btn btn-ghost btn-xs" data-fill="M">Tout M</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-fill="L">Tout L</button>
+              <button type="button" class="btn btn-ghost btn-xs" data-fill="H">Tout H</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Optional Client Metadata for Print -->
+        <section class="card">
+          <div class="card-header">
+            <h2>4. Dossier client (Impression)</h2>
+            <span class="badge">Optionnel</span>
+          </div>
+          <div class="form-grid-2">
+            <label class="field">
+              <span class="field-label">Nom du client</span>
+              <input type="text" id="inputClientName" class="text-input" placeholder="Ex: Ben Salah Ahmed" />
+            </label>
+            <label class="field">
+              <span class="field-label">Activité / Culture</span>
+              <input type="text" id="inputClientActivity" class="text-input" placeholder="Ex: Olivier / Maraîchage" />
+            </label>
+          </div>
+        </section>
+      </aside>
+
+      <!-- RIGHT PANEL: KPIs, Chart & Amortization Table -->
+      <section class="panel-results">
+        <!-- KPI Summary Strip -->
+        <div class="kpi-grid">
+          <article class="kpi-card">
+            <span class="kpi-label">Durée calculée <small>(K4)</small></span>
+            <strong class="kpi-value" id="kpiDuree">18 mois</strong>
+            <span class="kpi-sub" id="kpiEndDate">Dernière échéance : juin-28</span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">Échéance classique <small>(K5)</small></span>
+            <strong class="kpi-value" id="kpiClassicPmt">268,22</strong>
+            <span class="kpi-sub" id="kpiClassicTotal">Total versé : 4 827,92</span>
+          </article>
+
+          <article class="kpi-card">
+            <span class="kpi-label">Total Intérêts (Flexible)</span>
+            <strong class="kpi-value" id="kpiFlexInterest">821,64</strong>
+            <span class="kpi-sub" id="kpiInterestDiff">-6,28 vs Classique</span>
+          </article>
+
+          <article class="kpi-card" id="kpiStatusCard">
+            <span class="kpi-label">Capital remboursé</span>
+            <strong class="kpi-value" id="kpiFlexCapital">4 000,00</strong>
+            <span class="kpi-sub" id="kpiStatusText">100 % amorti</span>
+          </article>
+        </div>
+
+        <!-- Visual Chart Card -->
+        <section class="card chart-card no-print">
+          <div class="card-header">
+            <div>
+              <h2>Profil des échéances &amp; encours</h2>
+              <p class="card-help-inline">Comparaison mensuelle entre l'échéancier flexible et l'échéancier classique</p>
+            </div>
+            <div class="chart-legend">
+              <span class="legend-item"><i class="dot dot-flex"></i>Échéance Flexible</span>
+              <span class="legend-item"><i class="dot dot-classic"></i>Échéance Classique</span>
+              <span class="legend-item"><i class="dot dot-encours"></i>Encours Flexible</span>
+            </div>
+          </div>
+          <div id="chartContainer" class="chart-container"></div>
+        </section>
+
+        <!-- Amortization Table Card -->
+        <section class="card table-card">
+          <div class="table-toolbar no-print">
+            <div class="view-tabs" role="tablist">
+              <button type="button" class="tab-btn active" data-view="both">Comparaison (Excel)</button>
+              <button type="button" class="tab-btn" data-view="flexible">Échéancier Flexible</button>
+              <button type="button" class="tab-btn" data-view="classic">Échéancier Classique</button>
+            </div>
+            <div class="table-toggles">
+              <label class="toggle-inline">
+                <input type="checkbox" id="toggleCalcDetails" />
+                <span>Détails calcul (L–O)</span>
+              </label>
+              <label class="toggle-inline">
+                <input type="checkbox" id="toggleAll73" />
+                <span>Afficher 73 mois</span>
+              </label>
+            </div>
+          </div>
+
+          <div class="table-scroll">
+            <table id="scheduleTable" class="schedule-table">
+              <thead id="scheduleHead"></thead>
+              <tbody id="scheduleBody"></tbody>
+              <tfoot id="scheduleFoot"></tfoot>
+            </table>
+          </div>
+        </section>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <span>Simulateur Crédit Agricole Saba</span>
+      <span class="footer-sep" aria-hidden="true">•</span>
+      <span>Créé par <strong>AYDI Hachem</strong></span>
+    </footer>
+  </div>
+
+  <script src="engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

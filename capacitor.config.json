@@ -1,0 +1,8 @@
+{
+  "appId": "com.saba.simulateurcredit",
+  "appName": "Simulateur Saba",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
